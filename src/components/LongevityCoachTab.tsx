@@ -15,19 +15,15 @@ import { askLongevityCoach } from '../services/geminiService';
 interface LongevityCoachTabProps {
   profile: UserProfile;
   plan: LongevityPlan;
-  apiKey: string;
   chatHistory: ChatMessage[];
   onUpdateChatHistory: (messages: ChatMessage[]) => void;
-  onOpenSettings: () => void;
 }
 
 export const LongevityCoachTab: React.FC<LongevityCoachTabProps> = ({
   profile,
   plan,
-  apiKey,
   chatHistory,
   onUpdateChatHistory,
-  onOpenSettings,
 }) => {
   const [input, setInput] = useState('');
   const [isSending, setIsSending] = useState(false);
@@ -44,11 +40,6 @@ export const LongevityCoachTab: React.FC<LongevityCoachTabProps> = ({
     const trimmed = questionText.trim();
     if (!trimmed || isSending) return;
 
-    if (!apiKey.trim()) {
-      onOpenSettings();
-      return;
-    }
-
     const userMsg: ChatMessage = {
       id: `u-${Date.now()}`,
       role: 'user',
@@ -63,7 +54,7 @@ export const LongevityCoachTab: React.FC<LongevityCoachTabProps> = ({
     setIsSending(true);
 
     try {
-      const reply = await askLongevityCoach(profile, plan, nextHistory, trimmed, apiKey);
+      const reply = await askLongevityCoach(profile, plan, nextHistory, trimmed);
       const botMsg: ChatMessage = {
         id: `a-${Date.now()}`,
         role: 'assistant',

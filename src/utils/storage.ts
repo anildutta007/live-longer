@@ -4,7 +4,6 @@ const KEYS = {
   PROFILE: 'livelonger_user_profile_v1',
   PLAN: 'livelonger_current_plan_v1',
   PROGRESS_MAP: 'livelonger_daily_progress_v1',
-  API_KEY: 'livelonger_gemini_api_key_v1',
   CHAT_HISTORY: 'livelonger_chat_history_v1',
 };
 
@@ -91,27 +90,11 @@ export function calculateStreakDays(): number {
     if (hasActivity) {
       streak++;
     } else if (i > 0) {
-      // Allow today to be incomplete without breaking yesterday's streak
       break;
     }
     cursor.setDate(cursor.getDate() - 1);
   }
   return streak;
-}
-
-export function getStoredApiKey(): string {
-  const envKey = (import.meta.env.VITE_GEMINI_API_KEY as string | undefined)?.trim();
-  const localKey = localStorage.getItem(KEYS.API_KEY)?.trim();
-  return localKey || envKey || '';
-}
-
-export function saveStoredApiKey(key: string): void {
-  const trimmed = key.trim();
-  if (trimmed) {
-    localStorage.setItem(KEYS.API_KEY, trimmed);
-  } else {
-    localStorage.removeItem(KEYS.API_KEY);
-  }
 }
 
 export function loadChatHistory(): ChatMessage[] {

@@ -10,7 +10,6 @@ import {
   Sun,
   User,
   AlertCircle,
-  KeyRound,
 } from 'lucide-react';
 import {
   DietCategory,
@@ -23,8 +22,6 @@ import {
 
 interface ProfileWizardProps {
   initialProfile: UserProfile | null;
-  hasApiKey: boolean;
-  onOpenSettings: () => void;
   onSubmitProfile: (profile: UserProfile) => void;
   isGenerating: boolean;
   onCancelEdit?: () => void;
@@ -120,8 +117,6 @@ function getAgeInsight(age: number): string {
 
 export const ProfileWizard: React.FC<ProfileWizardProps> = ({
   initialProfile,
-  hasApiKey,
-  onOpenSettings,
   onSubmitProfile,
   isGenerating,
   onCancelEdit,
@@ -219,24 +214,6 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
             Tell us your age, dietary preferences, and current health markers. Gemini AI will craft a daily schedule with video-guided mobility exercises, therapeutic meals, and long-term preventive habits.
           </p>
         </div>
-
-        {!hasApiKey && (
-          <div className="mx-6 sm:mx-10 mt-6 rounded-2xl bg-amber-50 border border-amber-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <KeyRound className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-              <div className="text-xs sm:text-sm text-amber-900">
-                <span className="font-bold">Gemini API Key Needed:</span> Add your Google Gemini API key so the AI coach can generate your personalized plan.
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={onOpenSettings}
-              className="shrink-0 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition-colors"
-            >
-              Add Gemini API Key
-            </button>
-          </div>
-        )}
 
         <form onSubmit={handleSubmit} className="p-6 sm:p-10 space-y-10">
           {/* SECTION 1: AGE & MOBILITY BASELINE */}

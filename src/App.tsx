@@ -10,7 +10,6 @@ import {
 import { ChatMessage, DailyProgress, LongevityPlan, UserProfile } from './types';
 import {
   calculateStreakDays,
-  getStoredApiKey,
   loadChatHistory,
   loadLongevityPlan,
   loadTodayProgress,
@@ -36,14 +35,12 @@ export const App: React.FC = () => {
   const [plan, setPlan] = useState<LongevityPlan | null>(() => loadLongevityPlan());
   const [progress, setProgress] = useState<DailyProgress>(() => loadTodayProgress());
   const [chatHistory, setChatHistory] = useState<ChatMessage[]>(() => loadChatHistory());
-  const [apiKey, setApiKey] = useState<string>(() => getStoredApiKey());
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('timeline');
   const [isEditingProfile, setIsEditingProfile] = useState<boolean>(!loadLongevityPlan());
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
-  const [pendingProfileForKey, setPendingProfileForKey] = useState<UserProfile | null>(null);
 
   const streakDays = useMemo(() => calculateStreakDays(), [progress]);
 
@@ -56,11 +53,11 @@ export const App: React.FC = () => {
     return Math.min(100, Math.round((done / total) * 100));
   }, [plan, progress]);
 
-  const runPlanGeneration = async (targetProfile: UserProfile, keyToUse: string) => {
+  const runPlanGeneration = async (targetProfile: UserProfile) => {
     setIsGenerating(true);
     setErrorBanner(null);
     try {
-      const freshPlan = await generatePersonalizedLongevityPlan(targetProfile, keyToUse);
+      const freshPlan = await generatePersonalizedLongevityPlan(targetProfile);
       saveLongevityPlan(freshPlan);
       setPlan(freshPlan);
       setIsEditingProfile(false);
@@ -69,7 +66,7 @@ export const App: React.FC = () => {
       setErrorBanner(
         err instanceof Error
           ? err.message
-          : 'Failed to generate plan with Gemini. Please check your API key and network connection.'
+          : 'Failed to generate plan right now. Please try again.'
       );
     } finally {
       setIsGenerating(false);
@@ -79,38 +76,12 @@ export const App: React.FC = () => {
   const handleSubmitProfile = async (updatedProfile: UserProfile) => {
     saveUserProfile(updatedProfile);
     setProfile(updatedProfile);
-
-    const currentKey = getStoredApiKey();
-    setApiKey(currentKey);
-
-    if (!currentKey) {
-      setPendingProfileForKey(updatedProfile);
-      setIsSettingsOpen(true);
-      return;
-    }
-
-    await runPlanGeneration(updatedProfile, currentKey);
-  };
-
-  const handleApiKeySaved = () => {
-    const updatedKey = getStoredApiKey();
-    setApiKey(updatedKey);
-    if (pendingProfileForKey && updatedKey) {
-      const prof = pendingProfileForKey;
-      setPendingProfileForKey(null);
-      void runPlanGeneration(prof, updatedKey);
-    }
+    await runPlanGeneration(updatedProfile);
   };
 
   const handleRegeneratePlan = () => {
     if (!profile) return;
-    const currentKey = getStoredApiKey();
-    if (!currentKey) {
-      setPendingProfileForKey(profile);
-      setIsSettingsOpen(true);
-      return;
-    }
-    void runPlanGeneration(profile, currentKey);
+    void runPlanGeneration(profile);
   };
 
   const handleToggleScheduleItem = (id: string) => {
@@ -156,7 +127,6 @@ export const App: React.FC = () => {
     setPlan(null);
     setProgress(loadTodayProgress());
     setChatHistory([]);
-    setApiKey(getStoredApiKey());
     setIsEditingProfile(true);
     setErrorBanner(null);
   };
@@ -195,7 +165,6 @@ export const App: React.FC = () => {
       <Header
         profile={profile}
         hasPlan={Boolean(plan)}
-        hasApiKey={Boolean(apiKey)}
         streakDays={streakDays}
         completionPercent={completionPercent}
         isGenerating={isGenerating}
@@ -226,26 +195,15 @@ export const App: React.FC = () => {
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
         {errorBanner && (
-          <div className="rounded-2xl bg-rose-50 border border-rose-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-rose-900">
-            <div className="flex items-start gap-3 text-sm">
-              <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
-              <span>{errorBanner}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsSettingsOpen(true)}
-              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shrink-0"
-            >
-              Check Gemini API Key
-            </button>
+          <div className="rounded-2xl bg-rose-50 border border-rose-200 p-4 flex items-start gap-3 text-rose-900 text-sm">
+            <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+            <span>{errorBanner}</span>
           </div>
         )}
 
         {isEditingProfile || !plan || !profile ? (
           <ProfileWizard
             initialProfile={profile}
-            hasApiKey={Boolean(apiKey)}
-            onOpenSettings={() => setIsSettingsOpen(true)}
             onSubmitProfile={handleSubmitProfile}
             isGenerating={isGenerating}
             onCancelEdit={plan ? () => setIsEditingProfile(false) : undefined}
@@ -311,10 +269,8 @@ export const App: React.FC = () => {
               <LongevityCoachTab
                 profile={profile}
                 plan={plan}
-                apiKey={apiKey}
                 chatHistory={chatHistory}
                 onUpdateChatHistory={handleUpdateChat}
-                onOpenSettings={() => setIsSettingsOpen(true)}
               />
             )}
           </>
@@ -328,7 +284,6 @@ export const App: React.FC = () => {
       <SettingsModal
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
-        onApiKeySaved={handleApiKeySaved}
         onResetAll={handleResetAll}
       />
     </div>
