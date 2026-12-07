@@ -4,7 +4,7 @@ export const config = {
   maxDuration: 60,
 };
 
-const MODEL_NAME = 'gemini-2.5-flash';
+const MODEL_NAME = 'gemini-3.5-flash-lite';
 
 const CATALOG_PROMPT_LIST = [
   '- "cat-cow": Cat-Cow Spinal Mobility Flow (Mobility & Joints — All ages 15–90+)',
