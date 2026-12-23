@@ -4,7 +4,29 @@ export const config = {
   maxDuration: 60,
 };
 
-const MODEL_NAME = 'gemini-3.5-flash-lite';
+const MODEL_CANDIDATES = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.5-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-3-flash-preview',
+  'gemini-2.5-flash-lite',
+];
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function isRetryableOrFallbackError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return (
+    msg.includes('503') ||
+    msg.includes('429') ||
+    msg.includes('404') ||
+    msg.includes('UNAVAILABLE') ||
+    msg.includes('RESOURCE_EXHAUSTED') ||
+    msg.includes('NOT_FOUND') ||
+    msg.includes('high demand') ||
+    msg.includes('overloaded')
+  );
+}
 
 const CHECKIN_RESPONSE_SCHEMA: Schema = {
   type: Type.OBJECT,
@@ -123,19 +145,38 @@ SPEECH STYLE RULES:
 `.trim();
 
     const ai = new GoogleGenAI({ apiKey: serverApiKey });
-    const response = await ai.models.generateContent({
-      model: MODEL_NAME,
-      contents: prompt,
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema: CHECKIN_RESPONSE_SCHEMA,
-        temperature: 0.5,
-      },
-    });
+    let rawText = '';
+    let lastError: unknown = null;
 
-    const rawText = response.text;
+    for (let i = 0; i < MODEL_CANDIDATES.length; i++) {
+      const model = MODEL_CANDIDATES[i];
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: prompt,
+          config: {
+            responseMimeType: 'application/json',
+            responseSchema: CHECKIN_RESPONSE_SCHEMA,
+            temperature: 0.5,
+          },
+        });
+        if (response.text) {
+          rawText = response.text;
+          break;
+        }
+      } catch (err) {
+        lastError = err;
+        if (!isRetryableOrFallbackError(err) || i === MODEL_CANDIDATES.length - 1) {
+          break;
+        }
+        await sleep(500 * (i + 1));
+      }
+    }
+
     if (!rawText) {
-      throw new Error('Empty response from Gemini talking coach.');
+      throw lastError instanceof Error
+        ? lastError
+        : new Error('Empty response from Gemini talking coach.');
     }
 
     res.statusCode = 200;
