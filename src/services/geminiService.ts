@@ -1,5 +1,6 @@
-import { ChatMessage, LongevityPlan, UserProfile } from '../types';
+import { ChatMessage, DailyProgress, LongevityPlan, UserProfile } from '../types';
 import { resolveCatalogVideo } from '../data/exerciseCatalog';
+import { ScheduleTimeEvaluation } from '../utils/timeCoach';
 
 export async function generatePersonalizedLongevityPlan(
   profile: UserProfile
@@ -64,3 +65,60 @@ export async function askLongevityCoach(
 
   return data?.reply || 'I could not generate a reply right now. Please try asking again.';
 }
+
+export interface LiveCoachCheckInResult {
+  spokenMessage: string;
+  completedTaskIdsToMark: string[];
+  waterGlassesToAdd: number;
+}
+
+export async function fetchLiveCoachCheckIn(params: {
+  profile: UserProfile;
+  evaluation: ScheduleTimeEvaluation;
+  progress: DailyProgress;
+  triggerReason: 'scheduled-reminder' | 'exact-task-time' | 'manual-checkin' | 'user-voice-reply';
+  userVoiceReply?: string;
+}): Promise<LiveCoachCheckInResult> {
+  const { profile, evaluation, progress, triggerReason, userVoiceReply } = params;
+
+  const scheduleSnapshot = evaluation.evaluatedItems.map((ev) => ({
+    id: ev.item.id,
+    timeOfDay: ev.item.timeOfDay,
+    title: ev.item.title,
+    category: ev.item.category,
+    status: ev.status,
+    whyItMattersForYou: ev.item.whyItMattersForYou,
+  }));
+
+  const res = await fetch('/api/coach-checkin', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      profile,
+      currentTimeLabel: evaluation.currentTimeLabel,
+      greetingPeriod: evaluation.greetingPeriod,
+      scheduleSnapshot,
+      waterStatus: {
+        currentGlasses: progress.waterGlasses,
+        expectedGlassesByNow: evaluation.expectedWaterByNow,
+      },
+      triggerReason,
+      userVoiceReply: userVoiceReply || '',
+    }),
+  });
+
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data?.spokenMessage) {
+    throw new Error(data?.error || 'Voice check-in endpoint unavailable');
+  }
+
+  return {
+    spokenMessage: data.spokenMessage,
+    completedTaskIdsToMark: Array.isArray(data.completedTaskIdsToMark)
+      ? data.completedTaskIdsToMark
+      : [],
+    waterGlassesToAdd:
+      typeof data.waterGlassesToAdd === 'number' ? data.waterGlassesToAdd : 0,
+  };
+}
+

@@ -1,10 +1,17 @@
-import { ChatMessage, DailyProgress, LongevityPlan, UserProfile } from '../types';
+import {
+  ChatMessage,
+  CoachVoiceSettings,
+  DailyProgress,
+  LongevityPlan,
+  UserProfile,
+} from '../types';
 
 const KEYS = {
   PROFILE: 'livelonger_user_profile_v1',
   PLAN: 'livelonger_current_plan_v1',
   PROGRESS_MAP: 'livelonger_daily_progress_v1',
   CHAT_HISTORY: 'livelonger_chat_history_v1',
+  VOICE_SETTINGS: 'livelonger_voice_settings_v1',
 };
 
 export function getTodayKey(): string {
@@ -113,3 +120,27 @@ export function saveChatHistory(messages: ChatMessage[]): void {
 export function clearAllLocalData(): void {
   Object.values(KEYS).forEach((k) => localStorage.removeItem(k));
 }
+
+export const DEFAULT_VOICE_SETTINGS: CoachVoiceSettings = {
+  voiceEnabled: true,
+  reminderIntervalMinutes: 30,
+  autoCheckInOnLoad: true,
+  preferredVoiceURI: '',
+  speechRate: 1.0,
+  browserNotificationsEnabled: false,
+};
+
+export function loadVoiceSettings(): CoachVoiceSettings {
+  try {
+    const raw = localStorage.getItem(KEYS.VOICE_SETTINGS);
+    if (!raw) return DEFAULT_VOICE_SETTINGS;
+    return { ...DEFAULT_VOICE_SETTINGS, ...(JSON.parse(raw) as Partial<CoachVoiceSettings>) };
+  } catch {
+    return DEFAULT_VOICE_SETTINGS;
+  }
+}
+
+export function saveVoiceSettings(settings: CoachVoiceSettings): void {
+  localStorage.setItem(KEYS.VOICE_SETTINGS, JSON.stringify(settings));
+}
+

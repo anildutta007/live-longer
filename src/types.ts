@@ -120,3 +120,15 @@ export interface ChatMessage {
   text: string;
   timestamp: string;
 }
+
+export type ReminderIntervalMinutes = 0 | 15 | 30 | 60;
+
+export interface CoachVoiceSettings {
+  voiceEnabled: boolean;
+  reminderIntervalMinutes: ReminderIntervalMinutes;
+  autoCheckInOnLoad: boolean;
+  preferredVoiceURI: string;
+  speechRate: number;
+  browserNotificationsEnabled: boolean;
+}
+

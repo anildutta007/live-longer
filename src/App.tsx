@@ -7,22 +7,31 @@ import {
   Sparkles,
   Utensils,
 } from 'lucide-react';
-import { ChatMessage, DailyProgress, LongevityPlan, UserProfile } from './types';
+import {
+  ChatMessage,
+  CoachVoiceSettings,
+  DailyProgress,
+  LongevityPlan,
+  UserProfile,
+} from './types';
 import {
   calculateStreakDays,
   loadChatHistory,
   loadLongevityPlan,
   loadTodayProgress,
   loadUserProfile,
+  loadVoiceSettings,
   saveChatHistory,
   saveLongevityPlan,
   saveTodayProgress,
   saveUserProfile,
+  saveVoiceSettings,
 } from './utils/storage';
 import { generatePersonalizedLongevityPlan } from './services/geminiService';
 import { Header } from './components/Header';
 import { SettingsModal } from './components/SettingsModal';
 import { ProfileWizard } from './components/ProfileWizard';
+import { LiveTalkingCoach } from './components/LiveTalkingCoach';
 import { DailyTimelineTab } from './components/DailyTimelineTab';
 import { ExerciseVideosTab } from './components/ExerciseVideosTab';
 import { NutritionTab } from './components/NutritionTab';
@@ -35,6 +44,9 @@ export const App: React.FC = () => {
   const [plan, setPlan] = useState<LongevityPlan | null>(() => loadLongevityPlan());
   const [progress, setProgress] = useState<DailyProgress>(() => loadTodayProgress());
   const [chatHistory, setChatHistory] = useState<ChatMessage[]>(() => loadChatHistory());
+  const [voiceSettings, setVoiceSettings] = useState<CoachVoiceSettings>(() =>
+    loadVoiceSettings()
+  );
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('timeline');
   const [isEditingProfile, setIsEditingProfile] = useState<boolean>(!loadLongevityPlan());
@@ -96,6 +108,31 @@ export const App: React.FC = () => {
     saveTodayProgress(updated);
   };
 
+  const handleMarkTasksCompleted = (taskIds: string[]) => {
+    if (taskIds.length === 0) return;
+    setProgress((prev) => {
+      const merged = Array.from(new Set([...prev.completedScheduleIds, ...taskIds]));
+      const updated: DailyProgress = {
+        ...prev,
+        completedScheduleIds: merged,
+      };
+      saveTodayProgress(updated);
+      return updated;
+    });
+  };
+
+  const handleAddWaterGlasses = (delta: number) => {
+    if (delta <= 0) return;
+    setProgress((prev) => {
+      const updated: DailyProgress = {
+        ...prev,
+        waterGlasses: Math.max(0, Math.min(12, prev.waterGlasses + delta)),
+      };
+      saveTodayProgress(updated);
+      return updated;
+    });
+  };
+
   const handleToggleExerciseDone = (exerciseId: string) => {
     const exists = progress.completedExerciseIds.includes(exerciseId);
     const updated: DailyProgress = {
@@ -117,6 +154,11 @@ export const App: React.FC = () => {
     saveTodayProgress(updated);
   };
 
+  const handleUpdateVoiceSettings = (next: CoachVoiceSettings) => {
+    setVoiceSettings(next);
+    saveVoiceSettings(next);
+  };
+
   const handleUpdateChat = (messages: ChatMessage[]) => {
     setChatHistory(messages);
     saveChatHistory(messages);
@@ -127,6 +169,7 @@ export const App: React.FC = () => {
     setPlan(null);
     setProgress(loadTodayProgress());
     setChatHistory([]);
+    setVoiceSettings(loadVoiceSettings());
     setIsEditingProfile(true);
     setErrorBanner(null);
   };
@@ -155,7 +198,7 @@ export const App: React.FC = () => {
     },
     {
       id: 'longevity',
-      label: 'Disease-Free Future & AI Coach',
+      label: 'Disease-Free Future & Q&A',
       icon: ShieldCheck,
     },
   ];
@@ -181,10 +224,10 @@ export const App: React.FC = () => {
               <Sparkles className="w-8 h-8" />
             </div>
             <h3 className="text-xl font-extrabold text-slate-900">
-              Building Your Longevity Blueprint...
+              Activating Your Talking Longevity Coach...
             </h3>
             <p className="text-sm text-slate-600 leading-relaxed">
-              Gemini AI is tailoring your daily schedule, matching physical-therapy exercise videos for Age {profile?.age}, and balancing therapeutic meals for your diet &amp; medical markers.
+              Gemini AI is building your time-of-day routine, matching physical-therapy exercise videos for Age {profile?.age}, and preparing your live talking coach.
             </p>
             <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
               <div className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 w-2/3 animate-pulse rounded-full" />
@@ -210,6 +253,18 @@ export const App: React.FC = () => {
           />
         ) : (
           <>
+            {/* Always-On Live Talking Time-of-Day Personal Coach */}
+            <LiveTalkingCoach
+              profile={profile}
+              plan={plan}
+              progress={progress}
+              voiceSettings={voiceSettings}
+              onUpdateVoiceSettings={handleUpdateVoiceSettings}
+              onMarkTasksCompleted={handleMarkTasksCompleted}
+              onAddWaterGlasses={handleAddWaterGlasses}
+              onJumpToExercises={() => setActiveTab('exercises')}
+            />
+
             {/* Navigation Tabs */}
             <nav className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm flex overflow-x-auto gap-1.5">
               {tabs.map((tab) => {
@@ -249,6 +304,7 @@ export const App: React.FC = () => {
               <DailyTimelineTab
                 plan={plan}
                 progress={progress}
+                voiceSettings={voiceSettings}
                 onToggleScheduleItem={handleToggleScheduleItem}
                 onSetWaterGlasses={handleSetWaterGlasses}
                 onJumpToExercises={() => setActiveTab('exercises')}
@@ -278,7 +334,7 @@ export const App: React.FC = () => {
       </main>
 
       <footer className="border-t border-slate-200/80 bg-white py-5 px-4 text-center text-xs text-slate-400">
-        Live Longer &mdash; Personalized AI Longevity, Nutrition &amp; Mobility Guide &bull; Private Local Browser Storage &bull; Not a substitute for professional medical diagnosis
+        Live Longer &mdash; Live Talking Time-of-Day Longevity, Nutrition &amp; Mobility Coach &bull; Private Local Browser Storage &bull; Not a substitute for professional medical diagnosis
       </footer>
 
       <SettingsModal
